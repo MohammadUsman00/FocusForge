@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080b10" />
+    <meta name="description" content="FocusForge — cognitive load and deep work dashboard. Local-only data." />
+    <link rel="icon" href="/pwa-192.png" type="image/png" sizes="192x192" />
+    <title>FocusForge — Cognitive Load Optimizer</title>
+  </head>
+  <body>
+    <!-- LOADING -->
+    <div class="page-loading" id="pageLoading">
+      <div class="load-logo">FocusForge</div>
+      <div class="load-bar"><div class="load-fill"></div></div>
+      <div class="load-text">Calibrating cognitive engine...</div>
+    </div>
+
+    <!-- NAV -->
+    <nav aria-label="Primary">
+      <div class="nav-logo">
+        ⬡ FocusForge
+        <span>v1.0</span>
+      </div>
+      <div class="nav-links" role="tablist" aria-label="App sections">
+        <button type="button" role="tab" class="nav-link active" data-section="cmd" aria-selected="true">Dashboard</button>
+        <button type="button" role="tab" class="nav-link" data-section="session" aria-selected="false">Focus</button>
+        <button type="button" role="tab" class="nav-link" data-section="tasks" aria-selected="false">Tasks</button>
+        <button type="button" role="tab" class="nav-link" data-section="analytics" aria-selected="false">Analytics</button>
+        <button type="button" role="tab" class="nav-link" data-section="report" aria-selected="false">Report</button>
+      </div>
+      <div class="nav-status">
+        <div class="status-dot"></div>
+        <span id="navStatusText">Monitoring</span>
+        <span style="color: var(--border2)">|</span>
+        <span id="navTime">--:--</span>
+      </div>
+    </nav>
+
+    <!-- TOOLTIP -->
+    <div class="tooltip" id="tooltip"></div>
+
+    <!-- ENERGY CHECK-IN MODAL -->
+    <div class="modal-overlay" id="checkinModal" role="dialog" aria-modal="true" aria-labelledby="checkinModalTitle" aria-hidden="true">
+      <div class="modal">
+        <div class="modal-title" id="checkinModalTitle">⚡ Energy Check-In</div>
+        <div class="modal-sub">How's your cognitive load right now? This calibrates your rhythm model.</div>
+        <div class="energy-options">
+          <div class="energy-opt" data-energy="high">
+            <div class="energy-opt-icon">🔥</div>
+            <div class="energy-opt-label">High Energy</div>
+          </div>
+          <div class="energy-opt" data-energy="mid">
+            <div class="energy-opt-icon">⚡</div>
+            <div class="energy-opt-label">Mid Energy</div>
+          </div>
+          <div class="energy-opt" data-energy="low">
+            <div class="energy-opt-icon">🌙</div>
+            <div class="energy-opt-label">Low Energy</div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.75rem; justify-content: flex-end">
+          <button type="button" class="btn" id="checkinSkipBtn">Skip</button>
+          <button type="button" class="btn primary" id="checkinSubmitBtn">Log It</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHECK-IN TOAST -->
+    <div class="checkin-toast" id="checkinToast">
+      <div class="checkin-ping"></div>
+      <span>Time for an energy check-in</span>
+    </div>
+
+    <main id="main-content">
+    <!-- ===== COMMAND CENTER ===== -->
+    <section id="cmd" class="active" aria-label="Dashboard">
+      <div class="cmd-grid">
+        <div class="card bandwidth-card glow-cyan">
+          <div class="card-label">Mental Bandwidth</div>
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 200 120">
+              <defs>
+                <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#7c3aed" />
+                  <stop offset="50%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#00e5ff" />
+                </linearGradient>
+              </defs>
+              <path d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="#1e2d3d" stroke-width="12" stroke-linecap="round" />
+              <path
+                id="gaugeFill"
+                d="M 20 110 A 80 80 0 0 1 180 110"
+                fill="none"
+                stroke="url(#gaugeGrad)"
+                stroke-width="12"
+                stroke-linecap="round"
+                stroke-dasharray="251"
+                stroke-dashoffset="80"
+              />
+              <circle id="gaugeNeedle" cx="100" cy="30" r="5" fill="var(--accent)" opacity="0.9" />
+            </svg>
+            <div class="gauge-value" id="bandwidthValue">73</div>
+            <div class="gauge-label">Cognitive Bandwidth</div>
+            <div class="gauge-state peak" id="gaugeStateLabel">Peak Focus</div>
+            <div class="bandwidth-bars" id="bwBars"></div>
+          </div>
+        </div>
+
+        <div class="card timeline-card">
+          <div class="card-label">Today's Predicted Peak Windows</div>
+          <div class="timeline" id="timeline"></div>
+          <div class="timeline-labels" id="timelineLabels"></div>
+          <div style="display: flex; gap: 1rem; margin-top: 0.75rem">
+            <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.65rem; color: var(--text3)">
+              <div style="width: 10px; height: 10px; border-radius: 2px; background: rgba(0, 229, 255, 0.25)"></div>
+              Peak
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.65rem; color: var(--text3)">
+              <div style="width: 10px; height: 10px; border-radius: 2px; background: rgba(245, 158, 11, 0.18)"></div>
+              Mid
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.65rem; color: var(--text3)">
+              <div style="width: 10px; height: 10px; border-radius: 2px; background: rgba(124, 58, 237, 0.1)"></div>
+              Recovery
+            </div>
+          </div>
+        </div>
+
+        <div class="card task-card">
+          <div class="card-label">Active Task</div>
+          <div class="active-task">
+            <div class="task-name" id="activeTaskName">No task selected</div>
+            <div class="task-meta" id="activeTaskMeta">
+              <span class="task-tag">—</span>
+            </div>
+            <div class="task-progress-wrap">
+              <div class="task-progress-bar">
+                <div class="task-progress-fill" id="activeTaskProgress" style="width: 0%"></div>
+              </div>
+              <div class="task-progress-label" id="activeTaskProgressLabel">Select a task to begin</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem">
+            <button type="button" class="btn primary" style="flex: 1" id="dashStartFocusBtn">▶ Start Focus</button>
+            <button type="button" class="btn" id="dashTasksBtn">Tasks</button>
+          </div>
+        </div>
+
+        <div class="card stats-card">
+          <div class="card-label">Today's Stats</div>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <div class="stat-val" id="statSessions">0</div>
+              <div class="stat-lbl">Sessions</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val" id="statFocusTime">0m</div>
+              <div class="stat-lbl">Focus Time</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val" id="statTasksDone">0</div>
+              <div class="stat-lbl">Tasks Done</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val" id="statAvgBW">—</div>
+              <div class="stat-lbl">Avg Bandwidth</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card spark-card">
+          <div class="card-label">Bandwidth History — Last 30 Minutes</div>
+          <div style="height: 70px; margin-top: 0.5rem">
+            <canvas id="sparklineChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== FOCUS SESSION ===== -->
+    <section id="session" aria-label="Focus session">
+      <div class="session-wrap">
+        <div style="text-align: center; margin-bottom: 0.5rem">
+          <div style="font-size: 0.65rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.12em" id="sessionPhaseLabel">
+            Deep Work Session
+          </div>
+        </div>
+
+        <div class="timer-ring-wrap">
+          <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--accent)" />
+                <stop offset="100%" stop-color="var(--accent2)" />
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(0,229,255,0.05)" stroke-width="2" />
+            <circle cx="100" cy="100" r="80" fill="none" stroke="var(--border)" stroke-width="10" stroke-linecap="round" />
+            <circle
+              id="timerRing"
+              cx="100"
+              cy="100"
+              r="80"
+              fill="none"
+              stroke="url(#timerGrad)"
+              stroke-width="10"
+              stroke-linecap="round"
+              stroke-dasharray="502.65"
+              stroke-dashoffset="0"
+              transform="rotate(-90 100 100)"
+              style="transition: stroke-dashoffset 1s linear"
+            />
+            <g id="tickMarks"></g>
+          </svg>
+          <div class="timer-center">
+            <div class="timer-display" id="timerDisplay">25:00</div>
+            <div class="timer-phase" id="timerPhase">Ready</div>
+          </div>
+        </div>
+
+        <div class="session-task-name" id="sessionTaskName">"Select a task to begin"</div>
+
+        <div class="session-bw-wrap">
+          <div class="mini-bw-label">Live Bandwidth</div>
+          <div class="mini-bw-bar">
+            <div class="mini-bw-fill" id="sessionBwFill" style="width: 73%; background: var(--accent)"></div>
+          </div>
+          <div class="mini-bw-val" id="sessionBwVal">73</div>
+        </div>
+
+        <div class="session-controls">
+          <button type="button" class="btn" id="resetBtn">↺ Reset</button>
+          <button type="button" class="btn primary" id="startStopBtn">▶ Start</button>
+          <button type="button" class="btn danger" id="endSessionBtn">■ End</button>
+        </div>
+
+        <div class="audio-controls">
+          <div class="audio-label">Focus Audio</div>
+          <div class="audio-btns" id="audioTypeBtns">
+            <button type="button" class="audio-btn" data-audio="off">Off</button>
+            <button type="button" class="audio-btn active" data-audio="brown">Brown</button>
+            <button type="button" class="audio-btn" data-audio="binaural">Binaural</button>
+            <button type="button" class="audio-btn" data-audio="rain">Rain</button>
+          </div>
+          <button type="button" class="audio-btn" id="audioToggle" style="margin-left: 0.5rem">⏸ Pause</button>
+        </div>
+
+        <div style="font-size: 0.68rem; color: var(--text3); text-align: center; line-height: 1.7; max-width: 500px">
+          Session length adapts to your bandwidth score.<br />
+          Currently suggested:
+          <span id="suggestedLen" style="color: var(--accent)">52 min</span>
+          <span id="suggestedSuffix"> (Peak Focus detected)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TASKS ===== -->
+    <section id="tasks" aria-label="Tasks">
+      <div class="tasks-inner">
+        <div class="section-header">
+          <div class="section-title">Task <span>Sequencer</span></div>
+          <button type="button" class="btn primary" id="toggleAddFormBtn">+ Add Task</button>
+        </div>
+
+        <div class="task-add-form" id="taskAddForm" style="display: none">
+          <div class="task-add-row">
+            <div class="input-wrap" style="flex: 2">
+              <div class="input-label">Task Name</div>
+              <input class="ff-input" id="taskNameInput" placeholder="e.g., Write system design doc" />
+            </div>
+            <div class="input-wrap">
+              <div class="input-label">Type</div>
+              <select class="ff-select" id="taskTypeInput">
+                <option value="creative">Creative</option>
+                <option value="analytical">Analytical</option>
+                <option value="communication">Communication</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div class="input-wrap">
+              <div class="input-label">Cognitive Weight</div>
+              <select class="ff-select" id="taskWeightInput">
+                <option value="high">Heavy (Peak)</option>
+                <option value="mid">Medium (Mid)</option>
+                <option value="low">Light (Recovery)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.75rem; justify-content: flex-end">
+            <button type="button" class="btn" id="taskFormCancelBtn">Cancel</button>
+            <button type="button" class="btn primary" id="taskFormAddBtn">Add Task</button>
+          </div>
+        </div>
+
+        <div class="swimlanes">
+          <div class="swimlane">
+            <div class="swimlane-header">
+              <div class="swimlane-title peak-title">⚡ Peak Work</div>
+              <div class="swimlane-count" id="peakCount">0</div>
+            </div>
+            <div id="peakLane"></div>
+          </div>
+          <div class="swimlane">
+            <div class="swimlane-header">
+              <div class="swimlane-title mid-title">☀ Mid Energy</div>
+              <div class="swimlane-count" id="midCount">0</div>
+            </div>
+            <div id="midLane"></div>
+          </div>
+          <div class="swimlane">
+            <div class="swimlane-header">
+              <div class="swimlane-title low-title">🌙 Recovery</div>
+              <div class="swimlane-count" id="lowCount">0</div>
+            </div>
+            <div id="lowLane"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ANALYTICS ===== -->
+    <section id="analytics" aria-label="Analytics">
+      <div class="analytics-inner">
+        <div class="section-header">
+          <div class="section-title">Cognitive <span>Analytics</span></div>
+        </div>
+
+        <div class="heatmap-card">
+          <div class="card-label">7-Day Performance Heatmap — 30-min blocks</div>
+          <div id="heatmapGrid"></div>
+          <div class="hm-time-labels">
+            <span>6am</span><span>9am</span><span>12pm</span><span>3pm</span><span>6pm</span><span>9pm</span><span>12am</span>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="chart-card">
+            <div class="card-label">Bandwidth Trend — 7 Days</div>
+            <div class="chart-wrap">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+          <div class="radar-card">
+            <div class="card-label">Cognitive Profile</div>
+            <div class="radar-wrap">
+              <canvas id="radarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="analytics-grid2">
+          <div class="chart-card">
+            <div class="card-label">Sessions by Day</div>
+            <div class="chart-wrap" style="height: 160px">
+              <canvas id="sessionsChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-label">Task Type Distribution</div>
+            <div class="chart-wrap" style="height: 160px">
+              <canvas id="typeChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-label">Peak Hours Histogram</div>
+            <div class="chart-wrap" style="height: 160px">
+              <canvas id="peakHoursChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== REPORT ===== -->
+    <section id="report" aria-label="Weekly report">
+      <div class="report-inner">
+        <div class="section-header">
+          <div class="section-title">Weekly <span>Report</span></div>
+        </div>
+
+        <div class="report-preview">
+          <div class="report-header-row">
+            <div>
+              <div class="report-week">Week in Review</div>
+              <div class="report-range" id="reportRange">—</div>
+            </div>
+            <div>
+              <div class="report-score" id="reportScore">0</div>
+              <div class="report-score-label">Overall Score</div>
+            </div>
+          </div>
+
+          <div class="report-metrics">
+            <div class="report-metric">
+              <div class="report-metric-val" id="rm1">0</div>
+              <div class="report-metric-lbl">Sessions</div>
+            </div>
+            <div class="report-metric">
+              <div class="report-metric-val" id="rm2">0h</div>
+              <div class="report-metric-lbl">Focus Time</div>
+            </div>
+            <div class="report-metric">
+              <div class="report-metric-val" id="rm3">0</div>
+              <div class="report-metric-lbl">Tasks Done</div>
+            </div>
+            <div class="report-metric">
+              <div class="report-metric-val" id="rm4">—</div>
+              <div class="report-metric-lbl">Best Peak Time</div>
+            </div>
+          </div>
+
+          <div class="card-label" style="margin-bottom: 0.75rem">Insights</div>
+          <div class="insights-list" id="insightsList"></div>
+
+          <div class="card-label" style="margin-bottom: 0.75rem">Performance by Day</div>
+          <div style="height: 100px; margin-bottom: 1.5rem">
+            <canvas id="reportDayChart"></canvas>
+          </div>
+        </div>
+
+        <div class="export-row" role="group" aria-label="Export report">
+          <button type="button" class="btn primary" id="exportReportPdfBtn">↓ Export PDF</button>
+          <button type="button" class="btn" id="exportReportTextBtn">Export text (.txt)</button>
+          <button type="button" class="btn" id="copyInsightsBtn">⎘ Copy Insights</button>
+        </div>
+
+        <div class="card-label" style="margin-top: 1.5rem; margin-bottom: 0.75rem">Data backup</div>
+        <div class="export-row backup-row" role="group" aria-label="Backup and restore">
+          <button type="button" class="btn primary" id="exportBackupBtn">↓ Export JSON backup</button>
+          <button type="button" class="btn" id="importBackupBtn" aria-controls="importBackupInput">↑ Import backup…</button>
+          <input type="file" id="importBackupInput" accept="application/json,.json" hidden />
+        </div>
+      </div>
+    </section>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

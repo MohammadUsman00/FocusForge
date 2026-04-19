@@ -1,0 +1,23 @@
+{
+  "name": "focusforge",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.1",
+    "idb-keyval": "^6.2.1",
+    "jspdf": "^2.5.2",
+    "vite": "^6.2.0",
+    "vite-plugin-pwa": "^0.21.1"
+  },
+  "devDependencies": {
+    "vitest": "^3.0.0"
+  }
+}

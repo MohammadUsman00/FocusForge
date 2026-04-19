@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FocusForge — Cognitive Load Optimizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #080b10;
+  --bg2: #0d1117;
+  --bg3: #131920;
+  --surface: #161d26;
+  --surface2: #1c2530;
+  --border: #1e2d3d;
+  --border2: #243344;
+  --accent: #00e5ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --accent4: #10b981;
+  --danger: #ef4444;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #4a5a6b;
+  --peak: #00e5ff;
+  --mid: #f59e0b;
+  --low: #7c3aed;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'DM Mono',monospace;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* NOISE OVERLAY */
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none;
+  z-index:1000;
+  opacity:.4;
+}
+
+/* NAV */
+nav{
+  position:fixed;
+  top:0;left:0;right:0;
+  z-index:900;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 2rem;
+  height:60px;
+  background:rgba(8,11,16,0.85);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+}
+
+.nav-logo{
+  font-family:'Syne',sans-serif;
+  font-weight:800;
+  font-size:1.1rem;
+  letter-spacing:-.02em;
+  color:var(--accent);
+  display:flex;align-items:center;gap:.5rem;
+}
+.nav-logo span{color:var(--text2);font-weight:400;font-size:.85rem;margin-left:.3rem}
+
+.nav-links{display:flex;gap:.25rem}
+.nav-link{
+  background:none;border:none;
+  color:var(--text3);
+  font-family:'DM Mono',monospace;
+  font-size:.75rem;
+  padding:.4rem .8rem;
+  border-radius:6px;
+  cursor:pointer;
+  transition:all .2s;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+}
+.nav-link:hover,.nav-link.active{color:var(--accent);background:rgba(0,229,255,.07)}
+
+.nav-status{
+  display:flex;align-items:center;gap:.75rem;
+  font-size:.72rem;color:var(--text3);
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--accent4);
+  box-shadow:0 0 6px var(--accent4);
+  animation:pulse-dot 2s infinite;
+}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* SECTIONS */
+section{
+  min-height:100vh;
+  padding:80px 2rem 4rem;
+  display:none;
+}
+section.active{display:block}
+
+/* COMMAND CENTER */
+#cmd{
+  display:none;
+  padding-top:80px;
+}
+#cmd.active{display:block}
+
+.cmd-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  grid-template-rows:auto auto auto;
+  gap:1rem;
+  max-width:1400px;
+  margin:0 auto;
+  padding-top:1.5rem;
+}
+
+/* CARDS */
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:1.5rem;
+  position:relative;
+  overflow:hidden;
+  transition:border-color .3s;
+}
+.card:hover{border-color:var(--border2)}
+.card::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(135deg,rgba(0,229,255,.03) 0%,transparent 60%);
+  pointer-events:none;
+}
+
+.card-label{
+  font-size:.68rem;
+  color:var(--text3);
+  text-transform:uppercase;
+  letter-spacing:.1em;
+  margin-bottom:.75rem;
+  display:flex;align-items:center;gap:.5rem;
+}
+.card-label::before{
+  content:'';
+  width:12px;height:1px;
+  background:var(--text3);
+}
+
+/* BANDWIDTH GAUGE */
+.bandwidth-card{
+  grid-column:1;
+  grid-row:1/3;
+}
+
+.gauge-wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1rem;
+}
+
+.gauge-svg{width:200px;height:120px}
+
+.gauge-value{
+  font-family:'Syne',sans-serif;
+  font-size:3.5rem;
+  font-weight:800;
+  line-height:1;
+  color:var(--accent);
+  text-shadow:0 0 30px rgba(0,229,255,.4);
+  text-align:center;
+}
+.gauge-label{
+  font-size:.7rem;color:var(--text3);
+  text-align:center;letter-spacing:.1em;text-transform:uppercase;
+}
+.gauge-state{
+  padding:.3rem .9rem;
+  border-radius:20px;
+  font-size:.7rem;
+  font-weight:600;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  margin-top:.25rem;
+}
+.gauge-state.peak{background:rgba(0,229,255,.12);color:var(--peak);border:1px solid rgba(0,229,255,.2)}
+.gauge-state.mid{background:rgba(245,158,11,.12);color:var(--mid);border:1px solid rgba(245,158,11,.2)}
+.gauge-state.low{background:rgba(124,58,237,.12);color:var(--low);border:1px solid rgba(124,58,237,.2)}
+
+.bandwidth-bars{
+  display:flex;gap:4px;align-items:flex-end;
+  height:50px;width:100%;margin-top:.75rem;
+}
+.b-bar{
+  flex:1;border-radius:3px 3px 0 0;
+  background:var(--border2);
+  transition:height .5s ease, background .5s ease;
+  min-height:4px;
+}
+
+/* TIMELINE */
+.timeline-card{grid-column:2/4;grid-row:1}
+.timeline{
+  display:flex;
+  gap:3px;
+  margin-top:.5rem;
+  height:44px;
+  align-items:stretch;
+}
+.t-slot{
+  flex:1;
+  border-radius:4px;
+  position:relative;
+  cursor:pointer;
+  transition:opacity .2s;
+}
+.t-slot:hover{opacity:.8}
+.t-slot.peak-slot{background:rgba(0,229,255,.25);border:1px solid rgba(0,229,255,.3)}
+.t-slot.mid-slot{background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.25)}
+.t-slot.low-slot{background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.15)}
+.t-slot.now{border:2px solid var(--accent)!important;box-shadow:0 0 10px rgba(0,229,255,.3)}
+.timeline-labels{
+  display:flex;justify-content:space-between;
+  font-size:.6rem;color:var(--text3);
+  margin-top:.4rem;
+}
+
+/* TASK CARD */
+.task-card{grid-column:2;grid-row:2}
+
+.active-task{
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:1rem;
+}
+.task-name{
+  font-family:'Syne',sans-serif;
+  font-size:1rem;
+  font-weight:700;
+  color:var(--text);
+  margin-bottom:.5rem;
+}
+.task-meta{display:flex;gap:.5rem;flex-wrap:wrap}
+.task-tag{
+  font-size:.65rem;padding:.2rem .6rem;border-radius:12px;
+  background:rgba(0,229,255,.08);color:var(--accent);
+  border:1px solid rgba(0,229,255,.15);
+  letter-spacing:.05em;
+}
+.task-tag.analytical{background:rgba(245,158,11,.08);color:var(--accent3);border-color:rgba(245,158,11,.15)}
+.task-tag.creative{background:rgba(124,58,237,.08);color:#a78bfa;border-color:rgba(124,58,237,.15)}
+.task-tag.admin{background:rgba(16,185,129,.08);color:var(--accent4);border-color:rgba(16,185,129,.15)}
+.task-tag.heavy{background:rgba(239,68,68,.08);color:#f87171;border-color:rgba(239,68,68,.15)}
+
+.task-progress-wrap{margin-top:.75rem}
+.task-progress-bar{
+  height:4px;background:var(--border);border-radius:2px;overflow:hidden;
+}
+.task-progress-fill{
+  height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));
+  border-radius:2px;transition:width .5s ease;
+}
+.task-progress-label{font-size:.62rem;color:var(--text3);margin-top:.3rem}
+
+/* SESSION STATS */
+.stats-card{grid-column:3;grid-row:2}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.stat-item{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:.75rem;
+}
+.stat-val{
+  font-family:'Syne',sans-serif;
+  font-size:1.4rem;font-weight:700;
+  color:var(--text);
+}
+.stat-lbl{font-size:.6rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-top:.2rem}
+
+/* SPARKLINE ROW */
+.spark-card{grid-column:1/4;grid-row:3}
+
+/* SESSION SECTION */
+#session.active{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:100vh;
+  background:radial-gradient(ellipse at 50% 40%, rgba(0,229,255,.04) 0%, transparent 60%);
+}
+
+.session-wrap{
+  width:100%;max-width:700px;
+  display:flex;flex-direction:column;
+  align-items:center;gap:2rem;
+  padding-top:2rem;
+}
+
+.timer-ring-wrap{position:relative;width:280px;height:280px}
+.timer-ring-wrap svg{position:absolute;inset:0;width:100%;height:100%}
+.timer-center{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:.25rem;
+}
+.timer-display{
+  font-family:'Syne',sans-serif;
+  font-size:3.2rem;font-weight:800;
+  color:var(--text);
+  letter-spacing:-.02em;
+}
+.timer-phase{font-size:.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:.12em}
+
+.session-task-name{
+  font-family:'Fraunces',serif;
+  font-size:1.5rem;font-style:italic;font-weight:300;
+  color:var(--text2);text-align:center;
+}
+
+.session-controls{display:flex;gap:1rem}
+.btn{
+  font-family:'DM Mono',monospace;
+  font-size:.75rem;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  padding:.65rem 1.5rem;
+  border-radius:8px;
+  cursor:pointer;
+  border:1px solid var(--border2);
+  background:var(--surface);
+  color:var(--text2);
+  transition:all .2s;
+}
+.btn:hover{color:var(--text);border-color:var(--border2);background:var(--surface2)}
+.btn.primary{
+  background:rgba(0,229,255,.1);
+  border-color:rgba(0,229,255,.3);
+  color:var(--accent);
+}
+.btn.primary:hover{background:rgba(0,229,255,.18);box-shadow:0 0 20px rgba(0,229,255,.15)}
+.btn.danger{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:#f87171}
+.btn.danger:hover{background:rgba(239,68,68,.18)}
+
+.audio-controls{
+  display:flex;align-items:center;gap:1rem;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:.75rem 1.25rem;
+  width:100%;
+}
+.audio-label{font-size:.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em}
+.audio-btns{display:flex;gap:.4rem;margin-left:auto}
+.audio-btn{
+  background:none;border:1px solid var(--border2);
+  color:var(--text3);font-size:.65rem;
+  padding:.3rem .7rem;border-radius:6px;cursor:pointer;
+  font-family:'DM Mono',monospace;
+  letter-spacing:.05em;
+  transition:all .2s;
+}
+.audio-btn:hover,.audio-btn.active{color:var(--accent);border-color:rgba(0,229,255,.3);background:rgba(0,229,255,.07)}
+
+.session-bw-wrap{
+  display:flex;align-items:center;gap:1rem;
+  width:100%;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:.85rem 1.25rem;
+}
+.mini-bw-label{font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
+.mini-bw-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.mini-bw-fill{height:100%;border-radius:3px;transition:width .5s ease,background .5s ease}
+.mini-bw-val{font-size:.85rem;font-family:'Syne',sans-serif;font-weight:700;color:var(--accent);min-width:2.5rem;text-align:right}
+
+/* TASKS SECTION */
+#tasks.active{display:block}
+.tasks-inner{max-width:1200px;margin:0 auto;padding-top:1.5rem}
+
+.section-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1.5rem;
+}
+.section-title{
+  font-family:'Syne',sans-serif;
+  font-size:1.3rem;font-weight:700;
+}
+.section-title span{color:var(--accent)}
+
+.swimlanes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+
+.swimlane{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:1rem;
+  min-height:400px;
+}
+.swimlane-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1rem;
+  padding-bottom:.75rem;
+  border-bottom:1px solid var(--border);
+}
+.swimlane-title{font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+.swimlane-title.peak-title{color:var(--peak)}
+.swimlane-title.mid-title{color:var(--mid)}
+.swimlane-title.low-title{color:#a78bfa}
+.swimlane-count{
+  font-size:.65rem;background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:12px;padding:.15rem .5rem;
+  color:var(--text3);
+}
+
+.task-item{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:.9rem;
+  margin-bottom:.6rem;
+  cursor:pointer;
+  transition:all .2s;
+  position:relative;
+}
+.task-item:hover{border-color:var(--border2);transform:translateY(-1px)}
+.task-item.selected{border-color:rgba(0,229,255,.35);background:rgba(0,229,255,.04)}
+.task-item-name{font-size:.85rem;font-weight:500;color:var(--text);margin-bottom:.4rem}
+.task-item-meta{display:flex;align-items:center;justify-content:space-between}
+.task-weight-bar{
+  flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-right:.6rem;
+}
+.task-weight-fill{height:100%;border-radius:2px}
+.task-weight-fill.w-high{background:linear-gradient(90deg,var(--danger),#f87171)}
+.task-weight-fill.w-mid{background:linear-gradient(90deg,var(--accent3),#fcd34d)}
+.task-weight-fill.w-low{background:linear-gradient(90deg,var(--accent4),#6ee7b7)}
+
+.task-add-form{
+  display:flex;flex-direction:column;gap:.75rem;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:1.25rem;
+  margin-bottom:1.5rem;
+}
+.task-add-row{display:flex;gap:.75rem;flex-wrap:wrap}
+.input-wrap{flex:1;min-width:200px}
+.input-label{font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.35rem}
+.ff-input{
+  width:100%;background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:7px;padding:.55rem .85rem;
+  color:var(--text);font-family:'DM Mono',monospace;
+  font-size:.8rem;outline:none;
+  transition:border-color .2s;
+}
+.ff-input:focus{border-color:rgba(0,229,255,.4)}
+.ff-select{
+  width:100%;background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:7px;padding:.55rem .85rem;
+  color:var(--text);font-family:'DM Mono',monospace;
+  font-size:.8rem;outline:none;cursor:pointer;
+  transition:border-color .2s;
+}
+.ff-select:focus{border-color:rgba(0,229,255,.4)}
+
+/* ANALYTICS SECTION */
+#analytics.active{display:block}
+.analytics-inner{max-width:1200px;margin:0 auto;padding-top:1.5rem}
+.analytics-grid{display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-bottom:1rem}
+.analytics-grid2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem}
+.chart-wrap{position:relative;height:200px;margin-top:1rem}
+
+/* HEATMAP */
+.heatmap-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem}
+.heatmap-grid{
+  display:grid;
+  grid-template-columns:repeat(48,1fr);
+  gap:2px;
+  margin-top:1rem;
+}
+.hm-cell{
+  aspect-ratio:1;
+  border-radius:2px;
+  cursor:pointer;
+  transition:transform .15s;
+}
+.hm-cell:hover{transform:scale(1.5)}
+.hm-row-labels{display:flex;gap:2px;margin-bottom:.3rem}
+.hm-time-labels{display:flex;justify-content:space-between;font-size:.58rem;color:var(--text3);margin-top:.4rem}
+
+/* RADAR CHART */
+.radar-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem}
+.radar-wrap{position:relative;height:220px;margin-top:1rem}
+
+/* REPORT SECTION */
+#report.active{display:block}
+.report-inner{max-width:900px;margin:0 auto;padding-top:1.5rem}
+.report-preview{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:2rem;
+  margin-bottom:1.5rem;
+}
+.report-header-row{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  padding-bottom:1.5rem;
+  border-bottom:1px solid var(--border);
+  margin-bottom:1.5rem;
+}
+.report-week{font-family:'Fraunces',serif;font-size:1.8rem;font-style:italic;font-weight:300;color:var(--text)}
+.report-range{font-size:.7rem;color:var(--text3);margin-top:.3rem}
+.report-score{
+  font-family:'Syne',sans-serif;
+  font-size:2.8rem;font-weight:800;
+  color:var(--accent);
+  text-align:right;
+  text-shadow:0 0 20px rgba(0,229,255,.3);
+}
+.report-score-label{font-size:.62rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;text-align:right}
+
+.report-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.report-metric{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:.9rem;text-align:center;
+}
+.report-metric-val{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:700;color:var(--text)}
+.report-metric-lbl{font-size:.62rem;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:.2rem}
+
+.insights-list{display:flex;flex-direction:column;gap:.75rem;margin-bottom:1.5rem}
+.insight-item{
+  display:flex;align-items:flex-start;gap:.75rem;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:1rem;
+}
+.insight-icon{font-size:1.1rem;flex-shrink:0;margin-top:.05rem}
+.insight-text{font-size:.82rem;color:var(--text2);line-height:1.6}
+.insight-text strong{color:var(--text)}
+
+.export-row{display:flex;gap:.75rem}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* TOOLTIP */
+.tooltip{
+  position:fixed;
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:7px;
+  padding:.5rem .8rem;
+  font-size:.7rem;
+  color:var(--text2);
+  pointer-events:none;
+  z-index:9999;
+  display:none;
+}
+
+/* ENERGY CHECK-IN MODAL */
+.modal-overlay{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.7);
+  backdrop-filter:blur(8px);
+  z-index:800;
+  display:none;align-items:center;justify-content:center;
+}
+.modal-overlay.open{display:flex}
+.modal{
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:16px;
+  padding:2rem;
+  width:420px;
+  max-width:90vw;
+  animation:modal-in .25s ease;
+}
+@keyframes modal-in{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.modal-title{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:.4rem}
+.modal-sub{font-size:.75rem;color:var(--text3);margin-bottom:1.25rem}
+.energy-options{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;margin-bottom:1.25rem}
+.energy-opt{
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:1rem .75rem;
+  cursor:pointer;
+  text-align:center;
+  transition:all .2s;
+}
+.energy-opt:hover{border-color:var(--accent);background:rgba(0,229,255,.06)}
+.energy-opt.selected{border-color:var(--accent);background:rgba(0,229,255,.08)}
+.energy-opt-icon{font-size:1.5rem;margin-bottom:.4rem}
+.energy-opt-label{font-size:.72rem;color:var(--text2);letter-spacing:.04em}
+
+/* LOADING */
+.page-loading{
+  position:fixed;inset:0;background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  z-index:9999;
+  flex-direction:column;gap:1rem;
+  transition:opacity .5s;
+}
+.page-loading.hidden{opacity:0;pointer-events:none}
+.load-logo{font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;color:var(--accent);letter-spacing:-.02em}
+.load-bar{width:200px;height:2px;background:var(--border);border-radius:1px;overflow:hidden}
+.load-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));animation:load-anim 1.2s ease forwards}
+@keyframes load-anim{to{width:100%}}
+.load-text{font-size:.65rem;color:var(--text3);letter-spacing:.1em;text-transform:uppercase}
+
+/* GLOW EFFECTS */
+.glow-cyan{box-shadow:0 0 30px rgba(0,229,255,.08)}
+.glow-border{border-color:rgba(0,229,255,.25)!important}
+
+/* SECTION FADE IN */
+@keyframes section-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+section.active{animation:section-fade .3s ease}
+
+/* CHECKIN TIMER */
+.checkin-toast{
+  position:fixed;bottom:1.5rem;right:1.5rem;
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:12px;
+  padding:1rem 1.25rem;
+  display:flex;align-items:center;gap:.75rem;
+  font-size:.78rem;color:var(--text2);
+  z-index:700;
+  cursor:pointer;
+  transition:all .3s;
+  transform:translateY(100px);
+  box-shadow:0 8px 30px rgba(0,0,0,.3);
+}
+.checkin-toast.visible{transform:translateY(0)}
+.checkin-toast:hover{border-color:rgba(0,229,255,.3);color:var(--text)}
+.checkin-ping{
+  width:10px;height:10px;border-radius:50%;
+  background:var(--accent3);
+  box-shadow:0 0 8px var(--accent3);
+  flex-shrink:0;
+  animation:pulse-dot 1.5s infinite;
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="page-loading" id="pageLoading">
+  <div class="load-logo">FocusForge</div>
+  <div class="load-bar"><div class="load-fill"></div></div>
+  <div class="load-text">Calibrating cognitive engine...</div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    ⬡ FocusForge
+    <span>v1.0</span>
+  </div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="showSection('cmd')">Dashboard</button>
+    <button class="nav-link" onclick="showSection('session')">Focus</button>
+    <button class="nav-link" onclick="showSection('tasks')">Tasks</button>
+    <button class="nav-link" onclick="showSection('analytics')">Analytics</button>
+    <button class="nav-link" onclick="showSection('report')">Report</button>
+  </div>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    <span id="navStatusText">Monitoring</span>
+    <span style="color:var(--border2)">|</span>
+    <span id="navTime">--:--</span>
+  </div>
+</nav>
+
+<!-- TOOLTIP -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ENERGY CHECK-IN MODAL -->
+<div class="modal-overlay" id="checkinModal">
+  <div class="modal">
+    <div class="modal-title">⚡ Energy Check-In</div>
+    <div class="modal-sub">How's your cognitive load right now? This calibrates your rhythm model.</div>
+    <div class="energy-options">
+      <div class="energy-opt" onclick="selectEnergy('high',this)">
+        <div class="energy-opt-icon">🔥</div>
+        <div class="energy-opt-label">High Energy</div>
+      </div>
+      <div class="energy-opt" onclick="selectEnergy('mid',this)">
+        <div class="energy-opt-icon">⚡</div>
+        <div class="energy-opt-label">Mid Energy</div>
+      </div>
+      <div class="energy-opt" onclick="selectEnergy('low',this)">
+        <div class="energy-opt-icon">🌙</div>
+        <div class="energy-opt-label">Low Energy</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:.75rem;justify-content:flex-end">
+      <button class="btn" onclick="closeCheckin()">Skip</button>
+      <button class="btn primary" onclick="submitCheckin()">Log It</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHECK-IN TOAST -->
+<div class="checkin-toast" id="checkinToast" onclick="openCheckin()">
+  <div class="checkin-ping"></div>
+  <span>Time for an energy check-in</span>
+</div>
+
+<!-- ===== COMMAND CENTER ===== -->
+<section id="cmd" class="active">
+  <div class="cmd-grid">
+
+    <!-- BANDWIDTH GAUGE -->
+    <div class="card bandwidth-card glow-cyan">
+      <div class="card-label">Mental Bandwidth</div>
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 200 120">
+          <defs>
+            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#7c3aed"/>
+              <stop offset="50%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#00e5ff"/>
+            </linearGradient>
+          </defs>
+          <!-- Track -->
+          <path d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="#1e2d3d" stroke-width="12" stroke-linecap="round"/>
+          <!-- Fill -->
+          <path id="gaugeFill" d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="url(#gaugeGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="80"/>
+          <!-- Needle dot -->
+          <circle id="gaugeNeedle" cx="100" cy="30" r="5" fill="var(--accent)" opacity="0.9"/>
+        </svg>
+        <div class="gauge-value" id="bandwidthValue">73</div>
+        <div class="gauge-label">Cognitive Bandwidth</div>
+        <div class="gauge-state peak" id="gaugeStateLabel">Peak Focus</div>
+        <div class="bandwidth-bars" id="bwBars"></div>
+      </div>
+    </div>
+
+    <!-- TIMELINE -->
+    <div class="card timeline-card">
+      <div class="card-label">Today's Predicted Peak Windows</div>
+      <div class="timeline" id="timeline"></div>
+      <div class="timeline-labels" id="timelineLabels"></div>
+      <div style="display:flex;gap:1rem;margin-top:.75rem">
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.65rem;color:var(--text3)">
+          <div style="width:10px;height:10px;border-radius:2px;background:rgba(0,229,255,.25)"></div> Peak
+        </div>
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.65rem;color:var(--text3)">
+          <div style="width:10px;height:10px;border-radius:2px;background:rgba(245,158,11,.18)"></div> Mid
+        </div>
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.65rem;color:var(--text3)">
+          <div style="width:10px;height:10px;border-radius:2px;background:rgba(124,58,237,.1)"></div> Recovery
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVE TASK -->
+    <div class="card task-card">
+      <div class="card-label">Active Task</div>
+      <div class="active-task">
+        <div class="task-name" id="activeTaskName">No task selected</div>
+        <div class="task-meta" id="activeTaskMeta">
+          <span class="task-tag">—</span>
+        </div>
+        <div class="task-progress-wrap">
+          <div class="task-progress-bar">
+            <div class="task-progress-fill" id="activeTaskProgress" style="width:0%"></div>
+          </div>
+          <div class="task-progress-label" id="activeTaskProgressLabel">Select a task to begin</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:.5rem;margin-top:.75rem">
+        <button class="btn primary" style="flex:1" onclick="showSection('session')">▶ Start Focus</button>
+        <button class="btn" onclick="showSection('tasks')">Tasks</button>
+      </div>
+    </div>
+
+    <!-- SESSION STATS -->
+    <div class="card stats-card">
+      <div class="card-label">Today's Stats</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-val" id="statSessions">0</div>
+          <div class="stat-lbl">Sessions</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statFocusTime">0m</div>
+          <div class="stat-lbl">Focus Time</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statTasksDone">0</div>
+          <div class="stat-lbl">Tasks Done</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statAvgBW">—</div>
+          <div class="stat-lbl">Avg Bandwidth</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPARKLINE -->
+    <div class="card spark-card">
+      <div class="card-label">Bandwidth History — Last 30 Minutes</div>
+      <div style="height:70px;margin-top:.5rem">
+        <canvas id="sparklineChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ===== FOCUS SESSION ===== -->
+<section id="session">
+  <div class="session-wrap">
+
+    <div style="text-align:center;margin-bottom:.5rem">
+      <div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.12em" id="sessionPhaseLabel">Deep Work Session</div>
+    </div>
+
+    <div class="timer-ring-wrap">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--accent)"/>
+            <stop offset="100%" stop-color="var(--accent2)"/>
+          </linearGradient>
+        </defs>
+        <!-- Outer glow ring -->
+        <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(0,229,255,0.05)" stroke-width="2"/>
+        <!-- Track -->
+        <circle cx="100" cy="100" r="80" fill="none" stroke="var(--border)" stroke-width="10" stroke-linecap="round"/>
+        <!-- Progress -->
+        <circle id="timerRing" cx="100" cy="100" r="80" fill="none" stroke="url(#timerGrad)"
+          stroke-width="10" stroke-linecap="round" stroke-dasharray="502.65"
+          stroke-dashoffset="0" transform="rotate(-90 100 100)"
+          style="transition:stroke-dashoffset 1s linear"/>
+        <!-- Tick marks -->
+        <g id="tickMarks"></g>
+      </svg>
+      <div class="timer-center">
+        <div class="timer-display" id="timerDisplay">25:00</div>
+        <div class="timer-phase" id="timerPhase">Ready</div>
+      </div>
+    </div>
+
+    <div class="session-task-name" id="sessionTaskName">"Select a task to begin"</div>
+
+    <div class="session-bw-wrap">
+      <div class="mini-bw-label">Live Bandwidth</div>
+      <div class="mini-bw-bar">
+        <div class="mini-bw-fill" id="sessionBwFill" style="width:73%;background:var(--accent)"></div>
+      </div>
+      <div class="mini-bw-val" id="sessionBwVal">73</div>
+    </div>
+
+    <div class="session-controls">
+      <button class="btn" id="resetBtn" onclick="resetTimer()">↺ Reset</button>
+      <button class="btn primary" id="startStopBtn" onclick="toggleTimer()">▶ Start</button>
+      <button class="btn danger" onclick="endSession()">■ End</button>
+    </div>
+
+    <div class="audio-controls">
+      <div class="audio-label">Focus Audio</div>
+      <div class="audio-btns">
+        <button class="audio-btn" onclick="setAudio('off',this)">Off</button>
+        <button class="audio-btn active" onclick="setAudio('brown',this)">Brown</button>
+        <button class="audio-btn" onclick="setAudio('binaural',this)">Binaural</button>
+        <button class="audio-btn" onclick="setAudio('rain',this)">Rain</button>
+      </div>
+      <button class="audio-btn" id="audioToggle" onclick="toggleAudio()" style="margin-left:.5rem">⏸ Pause</button>
+    </div>
+
+    <div style="font-size:.68rem;color:var(--text3);text-align:center;line-height:1.7;max-width:500px">
+      Session length adapts to your bandwidth score.<br>
+      Currently suggested: <span id="suggestedLen" style="color:var(--accent)">52 min</span> (Peak Focus detected)
+    </div>
+
+  </div>
+</section>
+
+<!-- ===== TASKS ===== -->
+<section id="tasks">
+<div class="tasks-inner">
+  <div class="section-header">
+    <div class="section-title">Task <span>Sequencer</span></div>
+    <button class="btn primary" onclick="toggleAddForm()">+ Add Task</button>
+  </div>
+
+  <div class="task-add-form" id="taskAddForm" style="display:none">
+    <div class="task-add-row">
+      <div class="input-wrap" style="flex:2">
+        <div class="input-label">Task Name</div>
+        <input class="ff-input" id="taskNameInput" placeholder="e.g., Write system design doc"/>
+      </div>
+      <div class="input-wrap">
+        <div class="input-label">Type</div>
+        <select class="ff-select" id="taskTypeInput">
+          <option value="creative">Creative</option>
+          <option value="analytical">Analytical</option>
+          <option value="communication">Communication</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="input-wrap">
+        <div class="input-label">Cognitive Weight</div>
+        <select class="ff-select" id="taskWeightInput">
+          <option value="high">Heavy (Peak)</option>
+          <option value="mid">Medium (Mid)</option>
+          <option value="low">Light (Recovery)</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:.75rem;justify-content:flex-end">
+      <button class="btn" onclick="toggleAddForm()">Cancel</button>
+      <button class="btn primary" onclick="addTask()">Add Task</button>
+    </div>
+  </div>
+
+  <div class="swimlanes">
+    <div class="swimlane">
+      <div class="swimlane-header">
+        <div class="swimlane-title peak-title">⚡ Peak Work</div>
+        <div class="swimlane-count" id="peakCount">0</div>
+      </div>
+      <div id="peakLane"></div>
+    </div>
+    <div class="swimlane">
+      <div class="swimlane-header">
+        <div class="swimlane-title mid-title">☀ Mid Energy</div>
+        <div class="swimlane-count" id="midCount">0</div>
+      </div>
+      <div id="midLane"></div>
+    </div>
+    <div class="swimlane">
+      <div class="swimlane-header">
+        <div class="swimlane-title low-title">🌙 Recovery</div>
+        <div class="swimlane-count" id="lowCount">0</div>
+      </div>
+      <div id="lowLane"></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ===== ANALYTICS ===== -->
+<section id="analytics">
+<div class="analytics-inner">
+  <div class="section-header">
+    <div class="section-title">Cognitive <span>Analytics</span></div>
+  </div>
+
+  <!-- HEATMAP -->
+  <div class="heatmap-card">
+    <div class="card-label">7-Day Performance Heatmap — 30-min blocks</div>
+    <div id="heatmapGrid"></div>
+    <div class="hm-time-labels">
+      <span>6am</span><span>9am</span><span>12pm</span><span>3pm</span><span>6pm</span><span>9pm</span><span>12am</span>
+    </div>
+  </div>
+
+  <div class="analytics-grid">
+    <div class="chart-card">
+      <div class="card-label">Bandwidth Trend — 7 Days</div>
+      <div class="chart-wrap">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+    <div class="radar-card">
+      <div class="card-label">Cognitive Profile</div>
+      <div class="radar-wrap">
+        <canvas id="radarChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="analytics-grid2">
+    <div class="chart-card">
+      <div class="card-label">Sessions by Day</div>
+      <div class="chart-wrap" style="height:160px">
+        <canvas id="sessionsChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-label">Task Type Distribution</div>
+      <div class="chart-wrap" style="height:160px">
+        <canvas id="typeChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-label">Peak Hours Histogram</div>
+      <div class="chart-wrap" style="height:160px">
+        <canvas id="peakHoursChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ===== REPORT ===== -->
+<section id="report">
+<div class="report-inner">
+  <div class="section-header">
+    <div class="section-title">Weekly <span>Report</span></div>
+  </div>
+
+  <div class="report-preview">
+    <div class="report-header-row">
+      <div>
+        <div class="report-week">Week in Review</div>
+        <div class="report-range" id="reportRange">Apr 11 – Apr 17, 2026</div>
+      </div>
+      <div>
+        <div class="report-score" id="reportScore">78</div>
+        <div class="report-score-label">Overall Score</div>
+      </div>
+    </div>
+
+    <div class="report-metrics">
+      <div class="report-metric">
+        <div class="report-metric-val" id="rm1">14</div>
+        <div class="report-metric-lbl">Sessions</div>
+      </div>
+      <div class="report-metric">
+        <div class="report-metric-val" id="rm2">11.5h</div>
+        <div class="report-metric-lbl">Focus Time</div>
+      </div>
+      <div class="report-metric">
+        <div class="report-metric-val" id="rm3">23</div>
+        <div class="report-metric-lbl">Tasks Done</div>
+      </div>
+      <div class="report-metric">
+        <div class="report-metric-val" id="rm4">09:30</div>
+        <div class="report-metric-lbl">Best Peak Time</div>
+      </div>
+    </div>
+
+    <div class="card-label" style="margin-bottom:.75rem">AI-Generated Insights</div>
+    <div class="insights-list">
+      <div class="insight-item">
+        <div class="insight-icon">📈</div>
+        <div class="insight-text"><strong>Your peak focus window is 9:00–11:00 AM.</strong> Schedule all analytical and creative tasks here for maximum output quality.</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-icon">⚠️</div>
+        <div class="insight-text"><strong>Post-lunch dip detected at 1:30–2:30 PM.</strong> Reserve this window for admin tasks, email, and low-cognitive activities.</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-icon">🏆</div>
+        <div class="insight-text"><strong>Tuesday was your best performance day</strong> with an average bandwidth of 84/100. Try to front-load important work on Tuesdays.</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-icon">🔁</div>
+        <div class="insight-text"><strong>Your ultradian cycle is approximately 95 minutes.</strong> Schedule breaks every 95 min for optimal recovery and sustained performance.</div>
+      </div>
+    </div>
+
+    <div class="card-label" style="margin-bottom:.75rem">Performance by Day</div>
+    <div style="height:100px;margin-bottom:1.5rem">
+      <canvas id="reportDayChart"></canvas>
+    </div>
+  </div>
+
+  <div class="export-row">
+    <button class="btn primary" onclick="exportReport()">↓ Export PDF Report</button>
+    <button class="btn" onclick="copyInsights()">⎘ Copy Insights</button>
+  </div>
+</div>
+</section>
+
+<script>
+/* ========== STATE ========== */
+const state = {
+  bandwidth: 73,
+  bwHistory: Array.from({length:30}, ()=> 55 + Math.random()*30),
+  checkinEnergy: null,
+  tasks: [
+    {id:1,name:'Design system architecture doc',type:'analytical',weight:'high',done:false},
+    {id:2,name:'Write unit tests for auth module',type:'analytical',weight:'high',done:false},
+    {id:3,name:'Brainstorm feature ideas Q3',type:'creative',weight:'high',done:false},
+    {id:4,name:'Reply to team Slack messages',type:'communication',weight:'low',done:false},
+    {id:5,name:'Update project README',type:'admin',weight:'low',done:false},
+    {id:6,name:'Code review PR #42',type:'analytical',weight:'mid',done:false},
+  ],
+  activeTask: null,
+  timerRunning: false,
+  timerSeconds: 25*60,
+  timerMax: 25*60,
+  sessionPhase: 'focus', // focus | break
+  totalSessions: 2,
+  totalFocusMin: 47,
+  tasksDone: 3,
+  audioCtx: null,
+  audioNodes: [],
+  audioType: 'brown',
+  audioPlaying: false,
+  sparkChart: null,
+  trendChart: null,
+  radarChart: null,
+  sessionsChart: null,
+  typeChart: null,
+  peakHoursChart: null,
+  reportDayChart: null,
+};
+
+/* ========== SECTION NAV ========== */
+function showSection(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l=>l.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const links=['cmd','session','tasks','analytics','report'];
+  const idx=links.indexOf(id);
+  document.querySelectorAll('.nav-link')[idx].classList.add('active');
+  if(id==='analytics') setTimeout(initAnalyticsCharts,50);
+  if(id==='report') setTimeout(initReportChart,50);
+}
+
+/* ========== NAV TIME ========== */
+function updateNavTime(){
+  const n=new Date();
+  const h=String(n.getHours()).padStart(2,'0');
+  const m=String(n.getMinutes()).padStart(2,'0');
+  document.getElementById('navTime').textContent=h+':'+m;
+}
+setInterval(updateNavTime,1000);
+updateNavTime();
+
+/* ========== BANDWIDTH SIMULATION ========== */
+function simBandwidth(){
+  // Drift bandwidth naturally
+  const target = 55 + Math.random()*35;
+  state.bandwidth += (target - state.bandwidth)*0.05 + (Math.random()-0.5)*3;
+  state.bandwidth = Math.max(20, Math.min(98, state.bandwidth));
+  const bw = Math.round(state.bandwidth);
+
+  // Update gauge
+  document.getElementById('bandwidthValue').textContent = bw;
+  const pct = bw/100;
+  const totalLen = 251;
+  const fill = totalLen * (1-pct);
+  document.getElementById('gaugeFill').setAttribute('stroke-dashoffset', fill);
+
+  // Needle position on arc
+  const angle = -180 + pct*180; // -180 to 0
+  const rad = (angle-90) * Math.PI/180;
+  const cx=100, cy=110, r=80;
+  const nx = cx + r*Math.cos(rad);
+  const ny = cy + r*Math.sin(rad);
+  document.getElementById('gaugeNeedle').setAttribute('cx', nx);
+  document.getElementById('gaugeNeedle').setAttribute('cy', ny);
+
+  // State label
+  const stateEl = document.getElementById('gaugeStateLabel');
+  if(bw>=70){stateEl.className='gauge-state peak';stateEl.textContent='Peak Focus'}
+  else if(bw>=45){stateEl.className='gauge-state mid';stateEl.textContent='Mid Energy'}
+  else{stateEl.className='gauge-state low';stateEl.textContent='Recovery Mode'}
+
+  // BW Bars
+  state.bwHistory.push(bw);
+  if(state.bwHistory.length>30) state.bwHistory.shift();
+  renderBwBars();
+
+  // Session BW
+  document.getElementById('sessionBwFill').style.width = bw+'%';
+  document.getElementById('sessionBwFill').style.background = bw>=70?'var(--accent)':bw>=45?'var(--accent3)':'var(--low)';
+  document.getElementById('sessionBwVal').textContent = bw;
+
+  // Suggested session length
+  const slen = bw>=70 ? '52 min' : bw>=45 ? '35 min' : '20 min';
+  const slEl=document.getElementById('suggestedLen');
+  if(slEl){slEl.textContent=slen; slEl.nextSibling&&(slEl.nextSibling.textContent=' ('+( bw>=70?'Peak Focus':bw>=45?'Mid Energy':'Recovery')+ ' detected)')}
+
+  // Avg BW stat
+  const avg = Math.round(state.bwHistory.reduce((a,b)=>a+b,0)/state.bwHistory.length);
+  document.getElementById('statAvgBW').textContent = avg;
+
+  // Update sparkline
+  updateSparkline();
+}
+
+function renderBwBars(){
+  const container=document.getElementById('bwBars');
+  if(!container) return;
+  if(container.children.length===0){
+    for(let i=0;i<30;i++){
+      const b=document.createElement('div');
+      b.className='b-bar';
+      container.appendChild(b);
+    }
+  }
+  const bars=container.querySelectorAll('.b-bar');
+  state.bwHistory.forEach((v,i)=>{
+    const pct=v/100;
+    bars[i].style.height=(pct*50+4)+'px';
+    bars[i].style.background=v>=70?'rgba(0,229,255,0.4)':v>=45?'rgba(245,158,11,0.4)':'rgba(124,58,237,0.35)';
+  });
+}
+
+/* ========== SPARKLINE ========== */
+function initSparkline(){
+  const ctx=document.getElementById('sparklineChart').getContext('2d');
+  state.sparkChart = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:Array.from({length:30},(_,i)=>i),
+      datasets:[{
+        data:[...state.bwHistory],
+        borderColor:'rgba(0,229,255,0.6)',
+        borderWidth:1.5,
+        fill:true,
+        backgroundColor:'rgba(0,229,255,0.05)',
+        tension:.4,
+        pointRadius:0,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:false,
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{display:false},
+        y:{display:false,min:0,max:100}
+      }
+    }
+  });
+}
+function updateSparkline(){
+  if(!state.sparkChart) return;
+  state.sparkChart.data.datasets[0].data=[...state.bwHistory];
+  state.sparkChart.update('none');
+}
+
+/* ========== TIMELINE ========== */
+function buildTimeline(){
+  const now=new Date();
+  const curHour=now.getHours();
+  const curMin=now.getMinutes();
+  const curSlot=curHour*2+Math.floor(curMin/30);
+
+  // Simple ultradian pattern: peaks at 9-11, 14-15, 17-18
+  const slots=[];
+  for(let h=6;h<24;h++){
+    for(let half=0;half<2;half++){
+      const hf=h+half*0.5;
+      let type='low';
+      if((hf>=9&&hf<11.5)||(hf>=14&&hf<15.5)||(hf>=17&&hf<18.5)) type='peak';
+      else if((hf>=8&&hf<9)||(hf>=11.5&&hf<13)||(hf>=15.5&&hf<17)||(hf>=18.5&&hf<20)) type='mid';
+      slots.push({type,h,half,idx:h*2+half});
+    }
+  }
+
+  const tl=document.getElementById('timeline');
+  tl.innerHTML='';
+  slots.forEach(s=>{
+    const div=document.createElement('div');
+    div.className='t-slot '+s.type+'-slot'+(s.idx===curSlot?' now':'');
+    div.title=`${s.h}:${s.half?'30':'00'} — ${s.type}`;
+    div.addEventListener('mouseenter',e=>showTooltip(e,`${s.h}:${s.half?'30':'00'} — ${s.type.charAt(0).toUpperCase()+s.type.slice(1)} Energy`));
+    div.addEventListener('mouseleave',hideTooltip);
+    tl.appendChild(div);
+  });
+
+  const ll=document.getElementById('timelineLabels');
+  ll.innerHTML='';
+  ['6am','9am','12pm','3pm','6pm','9pm','12am'].forEach(t=>{
+    const sp=document.createElement('span');
+    sp.textContent=t;
+    ll.appendChild(sp);
+  });
+}
+
+/* ========== TOOLTIP ========== */
+function showTooltip(e,text){
+  const tt=document.getElementById('tooltip');
+  tt.textContent=text;
+  tt.style.display='block';
+  tt.style.left=(e.clientX+12)+'px';
+  tt.style.top=(e.clientY-8)+'px';
+}
+function hideTooltip(){
+  document.getElementById('tooltip').style.display='none';
+}
+
+/* ========== TASKS ========== */
+function renderTasks(){
+  const lanes={high:'peakLane',mid:'midLane',low:'lowLane'};
+  const counts={high:0,mid:0,low:0};
+  Object.values(lanes).forEach(id=>document.getElementById(id).innerHTML='');
+
+  state.tasks.forEach(t=>{
+    counts[t.weight]++;
+    const div=document.createElement('div');
+    div.className='task-item'+(state.activeTask&&state.activeTask.id===t.id?' selected':'');
+    div.onclick=()=>selectTask(t);
+
+    const wPct=t.weight==='high'?85:t.weight==='mid'?50:25;
+    const wClass='w-'+(t.weight==='high'?'high':t.weight==='mid'?'mid':'low');
+    const typeColors={creative:'creative',analytical:'analytical',communication:'',admin:'admin'};
+
+    div.innerHTML=`
+      <div class="task-item-name">${t.name}</div>
+      <div class="task-item-meta">
+        <div class="task-weight-bar"><div class="task-weight-fill ${wClass}" style="width:${wPct}%"></div></div>
+        <span class="task-tag ${typeColors[t.type]}" style="font-size:.6rem">${t.type}</span>
+      </div>
+    `;
+    document.getElementById(lanes[t.weight]).appendChild(div);
+  });
+
+  document.getElementById('peakCount').textContent=counts.high;
+  document.getElementById('midCount').textContent=counts.mid;
+  document.getElementById('lowCount').textContent=counts.low;
+}
+
+function selectTask(t){
+  state.activeTask=t;
+  document.getElementById('activeTaskName').textContent=t.name;
+  document.getElementById('activeTaskMeta').innerHTML=`
+    <span class="task-tag ${t.type==='analytical'?'analytical':t.type==='creative'?'creative':t.type==='admin'?'admin':''}">${t.type}</span>
+    <span class="task-tag ${t.weight==='high'?'heavy':''}">${t.weight==='high'?'Heavy Load':t.weight==='mid'?'Medium Load':'Light Load'}</span>
+  `;
+  document.getElementById('activeTaskProgress').style.width='0%';
+  document.getElementById('activeTaskProgressLabel').textContent='Ready to begin';
+  document.getElementById('sessionTaskName').textContent='"'+t.name+'"';
+  renderTasks();
+}
+
+function toggleAddForm(){
+  const f=document.getElementById('taskAddForm');
+  f.style.display=f.style.display==='none'?'flex':'none';
+}
+
+function addTask(){
+  const name=document.getElementById('taskNameInput').value.trim();
+  if(!name) return;
+  const type=document.getElementById('taskTypeInput').value;
+  const weight=document.getElementById('taskWeightInput').value;
+  const id=Date.now();
+  state.tasks.unshift({id,name,type,weight,done:false});
+  document.getElementById('taskNameInput').value='';
+  toggleAddForm();
+  renderTasks();
+}
+
+/* ========== TIMER ========== */
+let timerInterval=null;
+
+function toggleTimer(){
+  if(state.timerRunning){
+    clearInterval(timerInterval);
+    state.timerRunning=false;
+    document.getElementById('startStopBtn').textContent='▶ Start';
+  } else {
+    state.timerRunning=true;
+    document.getElementById('startStopBtn').textContent='⏸ Pause';
+    if(state.audioType!=='off') startAudio();
+    timerInterval=setInterval(tickTimer,1000);
+  }
+}
+
+function tickTimer(){
+  state.timerSeconds--;
+  if(state.timerSeconds<=0){
+    clearInterval(timerInterval);
+    state.timerRunning=false;
+    state.totalSessions++;
+    state.totalFocusMin+=Math.round(state.timerMax/60);
+    document.getElementById('statSessions').textContent=state.totalSessions;
+    document.getElementById('statFocusTime').textContent=state.totalFocusMin+'m';
+    document.getElementById('startStopBtn').textContent='▶ Start';
+
+    // Switch phase
+    if(state.sessionPhase==='focus'){
+      state.sessionPhase='break';
+      state.timerMax=5*60;
+      state.timerSeconds=5*60;
+      document.getElementById('timerPhase').textContent='Break';
+      document.getElementById('sessionPhaseLabel').textContent='Rest & Recovery';
+    } else {
+      state.sessionPhase='focus';
+      const bw=state.bandwidth;
+      state.timerMax=bw>=70?52*60:bw>=45?35*60:20*60;
+      state.timerSeconds=state.timerMax;
+      document.getElementById('timerPhase').textContent='Ready';
+      document.getElementById('sessionPhaseLabel').textContent='Deep Work Session';
+    }
+    return;
+  }
+  updateTimerDisplay();
+}
+
+function updateTimerDisplay(){
+  const m=Math.floor(state.timerSeconds/60);
+  const s=state.timerSeconds%60;
+  document.getElementById('timerDisplay').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+
+  const pct=1-(state.timerSeconds/state.timerMax);
+  const ring=document.getElementById('timerRing');
+  const circumference=502.65;
+  ring.style.strokeDashoffset=circumference*(1-pct);
+
+  // Update active task progress
+  if(state.activeTask){
+    document.getElementById('activeTaskProgress').style.width=(pct*100)+'%';
+    document.getElementById('activeTaskProgressLabel').textContent=Math.round(pct*100)+'% complete';
+  }
+}
+
+function resetTimer(){
+  clearInterval(timerInterval);
+  state.timerRunning=false;
+  state.timerSeconds=state.timerMax;
+  updateTimerDisplay();
+  document.getElementById('startStopBtn').textContent='▶ Start';
+}
+
+function endSession(){
+  clearInterval(timerInterval);
+  state.timerRunning=false;
+  state.sessionPhase='focus';
+  state.timerMax=25*60;
+  state.timerSeconds=25*60;
+  updateTimerDisplay();
+  document.getElementById('startStopBtn').textContent='▶ Start';
+  stopAudio();
+  showSection('cmd');
+}
+
+/* ========== WEB AUDIO ========== */
+function initAudio(){
+  if(state.audioCtx) return;
+  state.audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+}
+
+function stopAudio(){
+  state.audioNodes.forEach(n=>{try{n.stop&&n.stop(); n.disconnect&&n.disconnect()}catch(e){}});
+  state.audioNodes=[];
+  if(state.audioCtx&&state.audioCtx.state!=='closed'){
+    state.audioCtx.suspend();
+  }
+  state.audioPlaying=false;
+  document.getElementById('audioToggle').textContent='▶ Play';
+}
+
+function startAudio(){
+  initAudio();
+  stopAudio();
+  if(state.audioCtx.state==='suspended') state.audioCtx.resume();
+  state.audioPlaying=true;
+  document.getElementById('audioToggle').textContent='⏸ Pause';
+
+  if(state.audioType==='off') return;
+
+  const ctx=state.audioCtx;
+  const master=ctx.createGain();
+  master.gain.setValueAtTime(0.15,ctx.currentTime);
+  master.connect(ctx.destination);
+  state.audioNodes.push(master);
+
+  if(state.audioType==='brown'){
+    // Brown noise via script processor
+    const bufSize=4096;
+    const node=ctx.createScriptProcessor(bufSize,1,1);
+    let lastOut=0;
+    node.onaudioprocess=e=>{
+      const out=e.outputBuffer.getChannelData(0);
+      for(let i=0;i<bufSize;i++){
+        const white=(Math.random()*2-1);
+        out[i]=(lastOut+(0.02*white))/1.02;
+        lastOut=out[i];
+        out[i]*=3.5;
+      }
+    };
+    node.connect(master);
+    state.audioNodes.push(node);
+  }
+
+  else if(state.audioType==='binaural'){
+    // Binaural: 40Hz theta difference
+    const base=200;
+    const beat=6;
+    const osc1=ctx.createOscillator();
+    const osc2=ctx.createOscillator();
+    const panL=ctx.createStereoPanner();
+    const panR=ctx.createStereoPanner();
+    osc1.frequency.value=base;
+    osc2.frequency.value=base+beat;
+    panL.pan.value=-1;
+    panR.pan.value=1;
+    osc1.connect(panL);osc2.connect(panR);
+    panL.connect(master);panR.connect(master);
+    osc1.start();osc2.start();
+    state.audioNodes.push(osc1,osc2,panL,panR);
+  }
+
+  else if(state.audioType==='rain'){
+    // Filtered white noise for rain
+    const bufSize=2048;
+    const node=ctx.createScriptProcessor(bufSize,1,1);
+    node.onaudioprocess=e=>{
+      const out=e.outputBuffer.getChannelData(0);
+      for(let i=0;i<bufSize;i++) out[i]=Math.random()*2-1;
+    };
+    const filter=ctx.createBiquadFilter();
+    filter.type='bandpass';
+    filter.frequency.value=1200;
+    filter.Q.value=0.5;
+    node.connect(filter);
+    filter.connect(master);
+    state.audioNodes.push(node,filter);
+  }
+}
+
+function setAudio(type,btn){
+  state.audioType=type;
+  document.querySelectorAll('.audio-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(state.audioPlaying){
+    startAudio();
+  }
+}
+
+function toggleAudio(){
+  if(state.audioPlaying){
+    stopAudio();
+  } else {
+    if(state.audioType!=='off') startAudio();
+  }
+}
+
+/* ========== ANALYTICS CHARTS ========== */
+const CHART_DEFAULTS={
+  color:'rgba(148,163,184,1)',
+  gridColor:'rgba(30,45,61,1)',
+  font:{family:'DM Mono, monospace',size:10},
+};
+
+function chartDefaults(){
+  return {
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{
+      backgroundColor:'#1c2530',borderColor:'#1e2d3d',borderWidth:1,
+      titleColor:'#e2e8f0',bodyColor:'#94a3b8',
+      titleFont:{family:'DM Mono, monospace',size:10},
+      bodyFont:{family:'DM Mono, monospace',size:10},
+    }},
+    scales:{
+      x:{ticks:{color:'#4a5a6b',font:CHART_DEFAULTS.font},grid:{color:'#1e2d3d'},border:{color:'#1e2d3d'}},
+      y:{ticks:{color:'#4a5a6b',font:CHART_DEFAULTS.font},grid:{color:'#1e2d3d'},border:{color:'#1e2d3d'}},
+    }
+  };
+}
+
+function initAnalyticsCharts(){
+  // Destroy existing
+  ['trendChart','radarChart','sessionsChart','typeChart','peakHoursChart'].forEach(k=>{
+    if(state[k]){state[k].destroy();state[k]=null;}
+  });
+
+  // Trend
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const trendData=[62,78,71,84,69,55,73];
+  const ctx1=document.getElementById('trendChart').getContext('2d');
+  const tGrad=ctx1.createLinearGradient(0,0,0,200);
+  tGrad.addColorStop(0,'rgba(0,229,255,0.15)');
+  tGrad.addColorStop(1,'rgba(0,229,255,0)');
+  state.trendChart=new Chart(ctx1,{
+    type:'line',
+    data:{labels:days,datasets:[{
+      data:trendData,borderColor:'rgba(0,229,255,0.7)',borderWidth:2,
+      fill:true,backgroundColor:tGrad,tension:.4,pointRadius:4,
+      pointBackgroundColor:'#00e5ff',pointBorderColor:'#080b10',pointBorderWidth:2,
+    }]},
+    options:{...chartDefaults(),scales:{
+      x:{ticks:{color:'#4a5a6b',font:CHART_DEFAULTS.font},grid:{color:'#1e2d3d'},border:{color:'#1e2d3d'}},
+      y:{ticks:{color:'#4a5a6b',font:CHART_DEFAULTS.font},grid:{color:'#1e2d3d'},border:{color:'#1e2d3d'},min:0,max:100},
+    }}
+  });
+
+  // Radar
+  const ctx2=document.getElementById('radarChart').getContext('2d');
+  state.radarChart=new Chart(ctx2,{
+    type:'radar',
+    data:{
+      labels:['Speed','Endurance','Recovery','Consistency','Peak Height','Flow State'],
+      datasets:[{
+        data:[75,68,80,72,84,65],
+        borderColor:'rgba(0,229,255,0.6)',borderWidth:1.5,
+        backgroundColor:'rgba(0,229,255,0.08)',
+        pointBackgroundColor:'#00e5ff',pointRadius:3,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{...chartDefaults().plugins.tooltip}},
+      scales:{r:{
+        ticks:{color:'#4a5a6b',font:CHART_DEFAULTS.font,backdropColor:'transparent'},
+        grid:{color:'#1e2d3d'},
+        pointLabels:{color:'#94a3b8',font:{...CHART_DEFAULTS.font,size:9}},
+        angleLines:{color:'#1e2d3d'},
+        min:0,max:100,
+      }}
+    }
+  });
+
+  // Sessions bar
+  const ctx3=document.getElementById('sessionsChart').getContext('2d');
+  state.sessionsChart=new Chart(ctx3,{
+    type:'bar',
+    data:{labels:days,datasets:[{
+      data:[2,4,3,5,2,1,2],
+      backgroundColor:'rgba(124,58,237,0.35)',borderColor:'rgba(124,58,237,0.6)',
+      borderWidth:1,borderRadius:4,
+    }]},
+    options:{...chartDefaults()}
+  });
+
+  // Type doughnut
+  const ctx4=document.getElementById('typeChart').getContext('2d');
+  state.typeChart=new Chart(ctx4,{
+    type:'doughnut',
+    data:{
+      labels:['Analytical','Creative','Communication','Admin'],
+      datasets:[{
+        data:[40,25,20,15],
+        backgroundColor:['rgba(245,158,11,0.7)','rgba(124,58,237,0.7)','rgba(0,229,255,0.7)','rgba(16,185,129,0.7)'],
+        borderColor:'var(--bg)',borderWidth:3,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,position:'right',labels:{color:'#94a3b8',font:CHART_DEFAULTS.font,boxWidth:10,padding:8}},
+        tooltip:{...chartDefaults().plugins.tooltip}},
+      cutout:'65%',
+    }
+  });
+
+  // Peak hours histogram
+  const hours=['6','7','8','9','10','11','12','13','14','15','16','17','18','19','20'];
+  const peakData=[10,20,45,80,90,75,35,25,60,55,40,65,30,15,5];
+  const ctx5=document.getElementById('peakHoursChart').getContext('2d');
+  const pH=ctx5.createLinearGradient(0,0,0,160);
+  pH.addColorStop(0,'rgba(0,229,255,0.6)');
+  pH.addColorStop(1,'rgba(0,229,255,0.1)');
+  state.peakHoursChart=new Chart(ctx5,{
+    type:'bar',
+    data:{labels:hours,datasets:[{
+      data:peakData,backgroundColor:pH,borderRadius:3,
+    }]},
+    options:{...chartDefaults()}
+  });
+
+  // Heatmap
+  buildHeatmap();
+}
+
+function buildHeatmap(){
+  const grid=document.getElementById('heatmapGrid');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(48,1fr);gap:2px;margin-top:1rem';
+  grid.innerHTML='';
+  const days=7;
+  for(let d=0;d<days;d++){
+    for(let s=0;s<48;s++){
+      const cell=document.createElement('div');
+      cell.style.cssText='aspect-ratio:1;border-radius:2px;cursor:pointer;transition:transform .15s';
+      const h=s/2+6;
+      let score=0;
+      if(h>=9&&h<11.5) score=60+Math.random()*38;
+      else if(h>=14&&h<15.5) score=40+Math.random()*30;
+      else if(h>=17&&h<18.5) score=35+Math.random()*35;
+      else score=Math.random()*30;
+      const alpha=score/100;
+      let r,g,b;
+      if(score>60){r=0;g=229;b=255;}
+      else if(score>35){r=245;g=158;b=11;}
+      else {r=124;g=58;b=237;}
+      cell.style.background=`rgba(${r},${g},${b},${alpha*0.8+0.05})`;
+      const dayNames=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const hh=Math.floor(h),mm=h%1?'30':'00';
+      cell.addEventListener('mouseenter',e=>showTooltip(e,`${dayNames[d]} ${hh}:${mm} — Score: ${Math.round(score)}`));
+      cell.addEventListener('mouseleave',hideTooltip);
+      grid.appendChild(cell);
+    }
+  }
+}
+
+/* ========== REPORT CHART ========== */
+function initReportChart(){
+  if(state.reportDayChart){state.reportDayChart.destroy();state.reportDayChart=null;}
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const d=[62,84,71,78,69,55,73];
+  const ctx=document.getElementById('reportDayChart').getContext('2d');
+  const g=ctx.createLinearGradient(0,0,0,100);
+  g.addColorStop(0,'rgba(0,229,255,0.5)');
+  g.addColorStop(1,'rgba(0,229,255,0.05)');
+  state.reportDayChart=new Chart(ctx,{
+    type:'bar',
+    data:{labels:days,datasets:[{data:d,backgroundColor:d.map(v=>v===Math.max(...d)?'rgba(0,229,255,0.7)':'rgba(0,229,255,0.25)'),borderRadius:4}]},
+    options:{...chartDefaults()}
+  });
+}
+
+/* ========== CHECK-IN ========== */
+function openCheckin(){
+  document.getElementById('checkinModal').classList.add('open');
+  document.getElementById('checkinToast').classList.remove('visible');
+}
+function closeCheckin(){
+  document.getElementById('checkinModal').classList.remove('open');
+  state.checkinEnergy=null;
+  document.querySelectorAll('.energy-opt').forEach(e=>e.classList.remove('selected'));
+}
+function selectEnergy(level,el){
+  state.checkinEnergy=level;
+  document.querySelectorAll('.energy-opt').forEach(e=>e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function submitCheckin(){
+  if(!state.checkinEnergy) return;
+  // Adjust bandwidth based on check-in
+  if(state.checkinEnergy==='high') state.bandwidth=Math.min(95,state.bandwidth+15);
+  else if(state.checkinEnergy==='mid') state.bandwidth=50+Math.random()*20;
+  else state.bandwidth=Math.max(20,state.bandwidth-20);
+  closeCheckin();
+}
+
+// Show check-in toast periodically
+setTimeout(()=>{
+  document.getElementById('checkinToast').classList.add('visible');
+},8000);
+setInterval(()=>{
+  document.getElementById('checkinToast').classList.add('visible');
+},25*60*1000);
+
+/* ========== EXPORT ========== */
+function exportReport(){
+  const content=`FOCUSFORGE WEEKLY REPORT
+${document.getElementById('reportRange').textContent}
+
+OVERALL SCORE: ${document.getElementById('reportScore').textContent}/100
+
+METRICS
+Sessions: ${document.getElementById('rm1').textContent}
+Focus Time: ${document.getElementById('rm2').textContent}
+Tasks Done: ${document.getElementById('rm3').textContent}
+Best Peak: ${document.getElementById('rm4').textContent}
+
+KEY INSIGHTS
+• Your peak focus window is 9:00–11:00 AM. Schedule all analytical and creative tasks here.
+• Post-lunch dip detected at 1:30–2:30 PM. Reserve for admin and communication tasks.
+• Tuesday was your best performance day (avg bandwidth: 84/100).
+• Your ultradian cycle is approximately 95 minutes. Schedule breaks accordingly.
+
+Generated by FocusForge — focusforge.app`;
+
+  const blob=new Blob([content],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='focusforge-weekly-report.txt';
+  a.click();
+}
+
+function copyInsights(){
+  const insights=`FocusForge Insights — Week of ${document.getElementById('reportRange').textContent}:
+• Peak focus window: 9:00–11:00 AM
+• Avoid scheduling deep work at 1:30–2:30 PM (post-lunch dip detected)
+• Best day: Tuesday (avg bandwidth 84/100)
+• Ultradian cycle: ~95 min — take breaks accordingly`;
+  navigator.clipboard.writeText(insights).then(()=>{
+    const btn=event.target;
+    btn.textContent='✓ Copied!';
+    setTimeout(()=>btn.textContent='⎘ Copy Insights',2000);
+  });
+}
+
+/* ========== KEYBOARD SHORTCUT ========== */
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&document.getElementById('session').classList.contains('active')){
+    e.preventDefault();
+    toggleTimer();
+  }
+});
+
+/* ========== INIT ========== */
+function init(){
+  // Hide loading
+  setTimeout(()=>{
+    document.getElementById('pageLoading').classList.add('hidden');
+  },1400);
+
+  buildTimeline();
+  renderTasks();
+  selectTask(state.tasks[0]);
+  initSparkline();
+
+  // Stats
+  document.getElementById('statSessions').textContent=state.totalSessions;
+  document.getElementById('statFocusTime').textContent=state.totalFocusMin+'m';
+  document.getElementById('statTasksDone').textContent=state.tasksDone;
+
+  // Tick marks on timer
+  const tg=document.getElementById('tickMarks');
+  for(let i=0;i<12;i++){
+    const angle=(i/12)*360-90;
+    const r=92;
+    const rad=angle*Math.PI/180;
+    const x=100+r*Math.cos(rad);
+    const y=100+r*Math.sin(rad);
+    const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',x);circle.setAttribute('cy',y);
+    circle.setAttribute('r',i%3===0?2:1);
+    circle.setAttribute('fill',i%3===0?'#4a5a6b':'#1e2d3d');
+    tg.appendChild(circle);
+  }
+
+  // Update report range
+  const now=new Date();
+  const start=new Date(now);start.setDate(now.getDate()-6);
+  document.getElementById('reportRange').textContent=
+    start.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' – '+
+    now.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+  // Simulate bandwidth changes
+  setInterval(simBandwidth, 2000);
+  simBandwidth();
+}
+
+init();
+</script>
+</body>
+</html>
